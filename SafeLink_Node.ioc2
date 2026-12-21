@@ -548,7 +548,7 @@
     },
     "HAL_CORTEX_PROJECT_USE_HAL": {
       "name": "HAL_CORTEX_PROJECT_USE_HAL",
-      "value": 3,
+      "value": 4,
       "originator": "sw-config-semaphore"
     },
     "HAL_ICACHE_CORE_ENABLED": {
@@ -839,6 +839,13 @@
           "priority": 1,
           "subpriority": 0,
           "used": true
+        },
+        {
+          "id": 62,
+          "name": "USART2",
+          "priority": 2,
+          "subpriority": 0,
+          "used": true
         }
       ],
       "needs": [
@@ -861,6 +868,11 @@
           "needId": "ce038915-5892-4db0-b8f0-a51b3f503ceb",
           "destination": "FDCAN1_IT0",
           "owner": "FDCAN1"
+        },
+        {
+          "needId": "f8a739e1-24dc-42de-9a28-2b0696534846",
+          "destination": "USART2",
+          "owner": "USART2"
         }
       ]
     }
@@ -904,6 +916,16 @@
       "selector": "IT0",
       "id": "ce038915-5892-4db0-b8f0-a51b3f503ceb",
       "owner": "FDCAN1",
+      "propertyPath": ""
+    },
+    {
+      "needType": "need.interrupt.lines",
+      "projectUri": "cube:39db2d78-c1ad-4761-8d5f-4cc87f2f666f/33c636b4-2ede-42c0-b0a6-301d41139d68",
+      "componentId": "STMicroelectronics.stm32c5xx_hal_drivers.2.2.0$STMicroelectronics::Device:STM32CubeMX2 Config:UART@2.2.0#HAL CORE GPIO DMA Init and UART",
+      "componentInstanceId": "22ec5d09-8505-4a77-a2e6-b0f3636f6770",
+      "selector": "*",
+      "id": "f8a739e1-24dc-42de-9a28-2b0696534846",
+      "owner": "USART2",
       "propertyPath": ""
     }
   ]
@@ -3887,7 +3909,21 @@ solution:
                   }
                 },
                 "nvic": {
-                  "enable_interruption": false
+                  "enable_interruption": true,
+                  "irq_handler_generation": true,
+                  "nvic_config": {
+                    "needs": [
+                      {
+                        "needType": "need.interrupt.lines",
+                        "projectUri": "cube:39db2d78-c1ad-4761-8d5f-4cc87f2f666f/33c636b4-2ede-42c0-b0a6-301d41139d68",
+                        "componentId": "STMicroelectronics.stm32c5xx_hal_drivers.2.2.0$STMicroelectronics::Device:STM32CubeMX2 Config:UART@2.2.0#HAL CORE GPIO DMA Init and UART",
+                        "componentInstanceId": "22ec5d09-8505-4a77-a2e6-b0f3636f6770",
+                        "selector": "*",
+                        "id": "f8a739e1-24dc-42de-9a28-2b0696534846",
+                        "owner": "USART2"
+                      }
+                    ]
+                  }
                 }
               }
             }

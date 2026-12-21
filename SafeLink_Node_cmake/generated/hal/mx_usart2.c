@@ -86,6 +86,10 @@ hal_uart_handle_t *mx_usart2_uart_init(void)
   gpio_config.alternate   = HAL_GPIO_AF_7;
   HAL_GPIO_Init(HAL_GPIOA, HAL_GPIO_PIN_3 | HAL_GPIO_PIN_2, &gpio_config);
 
+  /* Enable USART instance interrupt */
+  HAL_CORTEX_NVIC_SetPriority(USART2_IRQn, HAL_CORTEX_NVIC_PREEMP_PRIORITY_2, HAL_CORTEX_NVIC_SUB_PRIORITY_0);
+  HAL_CORTEX_NVIC_EnableIRQ(USART2_IRQn);
+
   /* Configure the DMA RX */
 
   /* Configure the LPDMA1_CH0 DMA channel for USART2 RX */
@@ -125,6 +129,9 @@ hal_uart_handle_t *mx_usart2_uart_init(void)
 
 void mx_usart2_uart_deinit(void)
 {
+  /* Disable USART instance interrupt */
+  HAL_CORTEX_NVIC_DisableIRQ(USART2_IRQn);
+
   /* De-initialize the USART instance */
   (void)HAL_UART_DeInit(&hUSART2);
 
@@ -144,6 +151,14 @@ void mx_usart2_uart_deinit(void)
 hal_uart_handle_t *mx_usart2_uart_gethandle(void)
 {
   return &hUSART2;
+}
+
+/******************************************************************************/
+/*                          USART2 global interrupt                           */
+/******************************************************************************/
+void USART2_IRQHandler(void)
+{
+  HAL_UART_IRQHandler(&hUSART2);
 }
 
 /******************************************************************************/

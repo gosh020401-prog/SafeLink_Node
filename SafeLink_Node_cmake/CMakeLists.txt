@@ -20,13 +20,17 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
   bsp/bsp_gpio.c
   bsp/bsp_uart.c
   bsp/bsp_exti.c
+  bsp/ring_buffer.c
   app/app.c
+  protocol/packet.c
+  protocol/crc16.c
 )
 
 target_include_directories(${CMAKE_PROJECT_NAME} PUBLIC
   # Add additional include directories here
   bsp
   app
+  protocol
 )
 
 target_compile_definitions(${CMAKE_PROJECT_NAME} PUBLIC

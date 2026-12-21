@@ -2,11 +2,12 @@
 #include "bsp_gpio.h"
 #include "bsp_uart.h"
 #include "bsp_exti.h"
+#include "packet.h"
 #include "stm32c5xx_hal_flash.h"
 #include <stdbool.h>
 #include <stdint.h>
-
-#define UART_RX_BUFFER_SIZE 64
+#include <stdio.h>
+#include <string.h>
 
 static volatile uint8_t emergency_flag = 0;
 static bool log_sent = false;
@@ -40,30 +41,61 @@ bool app_init(void)
       emergency_stop_callback();
     }
 
+    packet_parse_init();
+
     const char msg[] = "[INIT] System initialized\r\n";
     bsp_uart_send(msg, sizeof(msg) - 1, 100);
     
-    return bsp_uart_dma_start();
+    return bsp_uart_init();
   }
   
   void app_run(void)
-  {
-    uint8_t rx_buffer[UART_RX_BUFFER_SIZE];
-    uint32_t rx_size;
+{
+    uint8_t data;
+    packet_t received_packet;
+    char log[64];
 
     const char emerg_msg[] = "[FAULT] Emergency stop detected\r\n";
     const char relayoff_msg[] = "[SAFE] Relay OFF\r\n";
 
-    if(emergency_flag == 1 && !log_sent)
+    if (emergency_flag == 1 && !log_sent)
     {
-      bsp_uart_send(emerg_msg, sizeof(emerg_msg) - 1, 100);
-      bsp_uart_send(relayoff_msg, sizeof(relayoff_msg), 100);
-      log_sent = true;
+        bsp_uart_send(emerg_msg, sizeof(emerg_msg) - 1, 100);
+        bsp_uart_send(relayoff_msg, sizeof(relayoff_msg) - 1, 100);
+        log_sent = true;
     }
 
-    if(bsp_uart_get_rx_data(rx_buffer, &rx_size))
+    if (bsp_uart_read_byte(&data))
     {
-      bsp_uart_send(&rx_buffer, rx_size, 100);
-      bsp_uart_dma_start();
+        if (packet_parser_feed(data))
+        {
+            packet_get_data(&received_packet);
+
+            snprintf(log, sizeof(log),
+                     "[PACKET] LEN=%u CMD=0x%02X SEQ=%u\r\n",
+                     (unsigned int)received_packet.len,
+                     (unsigned int)received_packet.cmd,
+                     (unsigned int)received_packet.seq);
+
+            bsp_uart_send(log, strlen(log), 100);
+
+            bsp_uart_send("[PAYLOAD] ", 10, 100);
+
+            for (uint32_t i = 0; i < received_packet.len; i++)
+            {
+                snprintf(log, sizeof(log), "%02X ",
+                         (unsigned int)received_packet.payload[i]);
+
+                bsp_uart_send(log, strlen(log), 100);
+            }
+
+            bsp_uart_send("\r\n", 2, 100);
+
+            snprintf(log, sizeof(log),
+                     "[CRC] 0x%04X\r\n",
+                     (unsigned int)received_packet.crc);
+
+            bsp_uart_send(log, strlen(log), 100);
+        }
     }
 }

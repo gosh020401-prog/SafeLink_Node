@@ -2,27 +2,24 @@
 #include "mx_gpio_default.h"
 #include "mx_usart2.h"
 #include "stm32c5xx_hal_uart.h"
-#include <string.h>
+#include <stdint.h>
+#include "ring_buffer.h"
 
 #define UART_RX_BUFFER_SIZE 64
 
-static volatile bool rx_ready = false;
 static uint8_t rx_buffer[UART_RX_BUFFER_SIZE];
-static volatile uint32_t rx_size = 0;
+static volatile uint32_t rx_overflow_count = 0;
+static ring_buffer_t rx_ring;
 
-bool bsp_uart_get_rx_data(uint8_t *data, uint32_t *size)
+bool bsp_uart_init(void)
 {
-    if(!rx_ready)
-    {
-        return false;
-    }
+    ring_buffer_init(&rx_ring);
+    return bsp_uart_dma_start();
+}
 
-    memcpy(data, rx_buffer, rx_size);
-    *size = rx_size;
-
-    rx_ready = false;
-
-    return true;
+bool bsp_uart_read_byte(uint8_t *data)
+{
+    return ring_buffer_pop(&rx_ring, data);
 }
 
 bool bsp_uart_send(const void *data, uint32_t size, uint32_t timeout)
@@ -39,7 +36,13 @@ void HAL_UART_RxCpltCallback(hal_uart_handle_t *huart, uint32_t size_byte, hal_u
 {
     if(huart == mx_usart2_uart_gethandle())
     {
-        rx_size = size_byte;
-        rx_ready = true;
+        for(int i = 0; i < size_byte; i++)
+        {
+            if(!ring_buffer_push(&rx_ring, rx_buffer[i]))
+            {
+                rx_overflow_count++;
+            }
+        }
+        bsp_uart_dma_start();
     }
 }

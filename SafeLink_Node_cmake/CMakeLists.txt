@@ -20,8 +20,10 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
   bsp/bsp_gpio.c
   bsp/bsp_uart.c
   bsp/bsp_exti.c
+  bsp/bsp_fdcan.c
   bsp/ring_buffer.c
   app/app.c
+  app/arbitration.c
   protocol/packet.c
   protocol/crc16.c
 )

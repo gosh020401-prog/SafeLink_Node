@@ -26,6 +26,15 @@ typedef struct
     uint16_t crc;                                   // 수신된 16비트 CRC
 } packet_t;
 
+typedef enum
+{
+    HOST_JETSON,
+    HOST_RASPBERRY_PI,
+    HOST_COUNT
+} host_id_t;
+
 void packet_parse_init(void);
 bool packet_parser_feed(uint8_t data);
 void packet_get_data(packet_t *out);
+bool packet_decode_frame(const uint8_t *data, uint8_t data_len, packet_t *out);
+bool packet_seq_reset(host_id_t host);

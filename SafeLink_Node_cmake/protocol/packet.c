@@ -3,13 +3,22 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
+#include <sys/_intsup.h>
 static parser_state_t state = WAIT_SOF;
 static packet_t packet;
 static uint8_t payload_index = 0;
 static uint32_t crc_error_count = 0;
-static uint8_t last_seq = 0;
-static bool seq_initialized = false;
 static uint32_t seq_error_count = 0;
+
+typedef struct
+{
+    // 마지막으로 수락한 seq
+    // 최초 수신 여부
+    uint8_t last_seq;
+    bool seq_initialized;
+} seq_state_t;
+
+static seq_state_t host_seq[HOST_COUNT] = {0};
 
 void packet_parse_init(void)
 {
@@ -22,25 +31,34 @@ void packet_get_data(packet_t *out)
     *out = packet;
 }
 
-static bool packet_seq_validate(uint8_t seq)
+static bool packet_seq_validate(host_id_t host, uint8_t seq)
 {
-    // 최초 수신 여부 확인
-    if(!seq_initialized)
+    if((unsigned int)host >= HOST_COUNT)
     {
-        last_seq = seq;
-        seq_initialized = true;
-        return seq_initialized;
+        return false;
     }
 
-    uint8_t expected_seq = (uint8_t)(last_seq + 1);
+    seq_state_t *host_state = &host_seq[host];
+    
+    if(!(host_state->seq_initialized))
+    {
+        host_state->last_seq = seq;
+        host_state->seq_initialized = true;
+
+        return true;
+    }
+
+    uint8_t expected_seq = host_state->last_seq + 1;
 
     if(seq != expected_seq)
     {
         seq_error_count++;
+
         return false;
     }
 
-    last_seq = seq;
+    host_state->last_seq = seq;
+
     return true;
 }
 
@@ -123,7 +141,7 @@ bool packet_parser_feed(uint8_t data)
                 return false;
             }
 
-            if (!packet_seq_validate(packet.seq))
+            if (!packet_seq_validate(HOST_RASPBERRY_PI ,packet.seq))
             {
                 packet_parse_init();
                 return false;
@@ -137,4 +155,70 @@ bool packet_parser_feed(uint8_t data)
     }
 
     return false;
+}
+
+bool packet_decode_frame(const uint8_t *data, uint8_t data_len, packet_t *out)
+{
+    if(data == NULL || out == NULL)
+        return false;
+
+    if(data_len < 6)
+        return false;
+
+    if(data[0] != PACKET_SOF)
+        return false;
+
+    uint8_t len = data[1];
+
+    if(len > PACKET_MAX_PAYLOAD_SIZE)
+        return false;
+
+    uint8_t packet_len = 6 + len;
+
+    if(data_len < packet_len)
+        return false;
+
+    packet_t packet = {0};
+
+    packet.len = len;
+    packet.cmd = data[2];
+    packet.seq = data[3];
+
+    memcpy(packet.payload, &data[4], len);
+
+    uint8_t crc_low = data[4+len];
+    uint8_t crc_high = data[5+len];
+
+    packet.crc = (crc_high << 8) | crc_low;
+
+    if(!packet_crc_validate(&packet))
+    {
+        crc_error_count++;
+        return false;
+    }
+
+    if(!packet_seq_validate(HOST_JETSON, packet.seq))
+    {
+        return false;
+    }
+
+    
+    *out = packet;
+
+    return true;
+}
+
+bool packet_seq_reset(host_id_t host)
+{
+    if((unsigned int)host >= HOST_COUNT)
+    {
+        return false;
+    }
+
+    seq_state_t *host_state = &host_seq[host];
+
+    host_state->last_seq = 0;
+    host_state->seq_initialized = false;
+
+    return true;
 }

@@ -1,6 +1,6 @@
 # CAN_Host | NUCLEO-C562RE 하트비트 송신기
 
-두 번째 STM32가 SafeLink 게이트웨이의 고우선순위 채널에 CAN FD 하트비트를 보낸다. 게이트웨이 로그의 Jetson은 채널 이름이다. R 시험은 게이트웨이의 PA10을 실제로 켠다. 외부 부하를 분리하고 Pi 하트비트를 중지한 상태에서만 실행한다.
+두 번째 STM32가 SafeLink 게이트웨이의 고우선순위 채널에 CAN FD 하트비트를 보낸다. 게이트웨이 로그에는 이 채널이 STM으로 표시된다. R 시험은 게이트웨이의 PA10을 실제로 켠다. 외부 부하를 분리하고 Pi 하트비트를 중지한 상태에서만 실행한다.
 
 ## 실행
 
@@ -10,8 +10,13 @@
 4. 서로 다른 터미널에서 아래 명령을 각 하나씩 실행한다. 송신기 터미널에 대문자 H를 한 번 입력한다. 줄바꿈은 필요 없다.
 
 ```powershell
-python -m serial.tools.miniterm COM4 115200
-python -m serial.tools.miniterm COM8 115200
+# 게이트웨이 터미널
+$gatewayPort = Read-Host "Gateway COM port"
+python -m serial.tools.miniterm $gatewayPort 115200
+
+# 송신기 터미널
+$senderPort = Read-Host "Sender COM port"
+python -m serial.tools.miniterm $senderPort 115200
 ```
 
 | 입력 | 동작 |
@@ -23,9 +28,9 @@ python -m serial.tools.miniterm COM8 115200
 | S | 진행 중인 송신 중단. 출력은 게이트웨이의 타임아웃 로직이 차단 |
 | READY | 마지막 송신 시도 후 300 ms가 지나면 다음 시험 허용 |
 
-게이트웨이에서는 Jetson ONLINE과 Jetson TIMEOUT!이 각 한 번 나타난다. 게이트웨이가 IDLE에서 시작하고 Pi가 비활성이면 IDLE → RUN → SAFE 순으로 전환한다. 시험 종료 후 적색 LED와 부저는 SAFE 상태 표시다.
+게이트웨이에서는 STM ONLINE과 STM TIMEOUT!이 각 한 번 나타난다. 게이트웨이가 IDLE에서 시작하고 Pi가 비활성이면 IDLE → RUN → SAFE 순으로 전환한다. 시험 종료 후 적색 LED와 부저는 SAFE 상태 표시다.
 
-R 시험은 게이트웨이가 IDLE일 때 COM8에서 대문자 R을 한 번 입력한다. H 시험 직후라면 먼저 3단계를 반복한다. 송신기의 READY와 게이트웨이의 SAFE 해제는 별개다.
+R 시험은 게이트웨이가 IDLE일 때 송신기 터미널에서 대문자 R을 한 번 입력한다. H 시험 직후라면 먼저 3단계를 반복한다. 송신기의 READY와 게이트웨이의 SAFE 해제는 별개다.
 
 ## 구현
 
@@ -38,20 +43,19 @@ R 시험은 게이트웨이가 IDLE일 때 COM8에서 대문자 R을 한 번 입
 
 ## 빌드 및 새 보드만 플래시
 
-Arm GNU 14.3.1, CMake 3.30 이상, Ninja, STM32CubeProgrammer CLI를 PATH에 등록한다. CAN_Host 폴더에서 실행한다. 두 보드의 시리얼 번호를 반드시 구분한다.
+Arm GNU 14.3.1, CMake 3.30 이상, Ninja, STM32CubeProgrammer CLI를 PATH에 등록한다. CAN_Host 폴더에서 실행한다. USB를 한 대씩 연결해 ST-LINK 일련번호와 COM 포트를 확인하고 게이트웨이와 송신기의 역할을 기록한다.
 
 ```powershell
 cmake --preset debug_GCC_NUCLEO-C562RE
 cmake --build --preset debug_GCC_NUCLEO-C562RE --clean-first
 STM32_Programmer_CLI -l st-link
-$sender = Read-Host "COM8 sender ST-LINK serial"
-if ($sender -match '^[0-9A-Fa-f]{24}$' -and $sender -like '0048002D*') {
-    STM32_Programmer_CLI -c port=SWD sn=$sender mode=UR -d build/debug_GCC_NUCLEO-C562RE/CAN_Host.elf -v -rst
-}
+$senderSerial = Read-Host "Sender ST-LINK serial"
+if ([string]::IsNullOrWhiteSpace($senderSerial)) { throw "Sender serial required" }
+STM32_Programmer_CLI -c port=SWD sn=$senderSerial mode=UR -d build/debug_GCC_NUCLEO-C562RE/CAN_Host.elf -v -rst
 ```
 
 ## 실보드 시험 결과
 
-R 시험 1회 통과. Pi 비활성 상태에서 게이트웨이가 ON을 수락한 뒤 하트비트가 끊기자 SAFE로 전환했다. PA10 출력값과 핀 읽기값 모두 LOW → HIGH → LOW였다. [실측 로그](../SafeLink_Day06_Evidence/logs/can-relay-20261228-204238.txt)
+R 시험 1회 통과. Pi 비활성 상태에서 게이트웨이가 ON을 수락한 뒤 하트비트가 끊기자 SAFE로 전환했다. PA10 출력값과 핀 읽기값 모두 LOW → HIGH → LOW였다. [실측 로그](../docs/portfolio/owner-can-20261228-210756.txt)
 
 클린 빌드와 다운로드 검증 후 하트비트 40개 송신을 1회 시험했다. 송신 요청 간격은 50~51 ms였다. 40개 모두 송신 완료를 확인했고 수신 측에서 ONLINE과 TIMEOUT이 각 한 번 발생했다. 게이트웨이의 CRC 및 순번 오류 카운터는 모두 0이었다. 각 프레임의 수신 승인 개수와 CAN 타임아웃 지연은 별도 계측하지 않았다.

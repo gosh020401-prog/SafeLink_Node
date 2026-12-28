@@ -1,10 +1,14 @@
 #include "app.h"
+#include "fsm.h"
 #include "bsp_gpio.h"
 #include "bsp_uart.h"
 #include "bsp_exti.h"
+#include "heartbeat.h"
 #include "packet.h"
 #include "arbitration.h"
+#include "stm32c5xx_hal.h"
 #include "stm32c5xx_hal_flash.h"
+#include "stm32c5xx_hal_rcc.h"
 #include "bsp_fdcan.h"
 #include <stdbool.h>
 #include <stdint.h>
@@ -18,14 +22,9 @@ static void emergency_stop_callback(void)
 {
     bsp_relay_set(false);
     emergency_flag = 1;
-
-    bsp_board_led_set(false);
-    bsp_green_led_set(false);
-    bsp_buzzer_set(true);
-    bsp_red_led_set(true);
 }
 
-bool app_init(void)
+bool app_init(uint32_t reset_flags)
 {
     bsp_relay_set(false);
     bsp_board_led_set(true);
@@ -44,13 +43,19 @@ bool app_init(void)
     }
 
     packet_parse_init();
+    heartbeat_init();
+    fsm_init();
 
-    const char msg[] = "[INIT] System initialized\r\n";
-    bsp_uart_send(msg, sizeof(msg) - 1, 100);
-    
     if(!bsp_uart_init())
     {
       return false;
+    }
+
+    char reset_msg[48];
+    int reset_len = snprintf(reset_msg, sizeof(reset_msg), "[BOOT] Reset flags=0x%08lX IWDG=%u\r\n", (unsigned long)reset_flags, (unsigned)((reset_flags & HAL_RCC_RESET_FLAG_IWDG) != 0U));
+    if (reset_len > 0 && (size_t)reset_len < sizeof(reset_msg))
+    {
+        bsp_uart_send(reset_msg, (uint32_t)reset_len, 100);
     }
 
     if(!bsp_fdcan_init())
@@ -58,34 +63,120 @@ bool app_init(void)
       return false;
     }
 
-    fdcan_frame_t tx_frame = {
-    .id = 0x123,
-    .len = 10,
-    .data = {
-        0xAA, 0x04, 0x10, 0x65,
-        0x11, 0x22, 0x33, 0x44,
-        0x34, 0xCD
-      }
-    };
+    const char msg[] = "[INIT] System initialized\r\n";
+    bsp_uart_send(msg, sizeof(msg) - 1, 100);
+    return true;
+}
+  
+static void update_control_owner(bool jetson_alive,
+                                 bool pi_alive)
+{
+    static host_id_t previous_owner = HOST_COUNT;
 
-    if(!bsp_fdcan_send(&tx_frame))
+    host_id_t current_owner = HOST_COUNT;
+
+    if(jetson_alive)
     {
-      return false;
+        current_owner = HOST_STM;
+    }
+    else if(pi_alive)
+    {
+        current_owner = HOST_RASPBERRY_PI;
     }
 
-    const char tx_msg[] = "[FDCAN TX] ID=0x123 LEN=10 DATA=AA 04 10 65 11 22 33 44 34 CD\r\n";
+    if(previous_owner != current_owner)
+    {
+        bsp_relay_set(false);
+        previous_owner = current_owner;
+    }
+}
 
-    bsp_uart_send(tx_msg, sizeof(tx_msg) - 1, 100);
-
-    return true;
-  }
-  
 void app_run(void)
 {
     uint8_t data;
     packet_t received_packet;
+    fsm_state_t state;
+    static bool jetson_prev_alive = false;
+    static bool pi_prev_alive = false;
+    heartbeat_update(HAL_GetTick());
+    bool jetson_alive = heartbeat_is_alive(HOST_STM);
+    bool pi_alive = heartbeat_is_alive(HOST_RASPBERRY_PI);
+    update_control_owner(jetson_alive, pi_alive);
+
     char log[64];
 
+    fsm_update(jetson_alive, pi_alive, emergency_flag);
+    state = fsm_get_state();
+    if(state == STATE_SAFE)
+    {
+      bsp_relay_set(false);
+      uint32_t t_off = HAL_GetTick();
+      uint32_t t_rx;
+      uint32_t t_timeout;
+
+      if (emergency_flag == 0U &&
+          !jetson_alive &&
+          !pi_alive &&
+          heartbeat_take_pi_timeout(&t_rx, &t_timeout))
+      {
+          char timing_log[96];
+          int len = snprintf(timing_log, sizeof(timing_log),
+                            "[TIMING] detect=%lu ms off_after_detect=%lu ms total=%lu ms\r\n", (unsigned long)(t_timeout - t_rx), (unsigned long)(t_off - t_timeout), (unsigned long)(t_off - t_rx));
+
+          if (len > 0 && (size_t)len < sizeof(timing_log))
+          {
+              bsp_uart_send(timing_log, (uint32_t)len, 100);
+          }
+      }
+      bsp_green_led_set(false);
+      bsp_board_led_set(false);
+      bsp_red_led_set(true);
+      bsp_buzzer_set(true);
+    }
+    else if(state == STATE_IDLE)
+    {
+      bsp_relay_set(false);
+      bsp_green_led_set(false);
+      bsp_board_led_set(false);
+      bsp_red_led_set(false);
+      bsp_buzzer_set(false);
+    }
+    else if(state == STATE_RUN)
+    {
+      bsp_green_led_set(true);
+      bsp_board_led_set(true);
+      bsp_red_led_set(false);
+      bsp_buzzer_set(false);
+    }
+
+    if(jetson_prev_alive != jetson_alive)
+    {
+      if(jetson_alive)
+      {
+        const char jetson_alive_msg[] = "[HEARTBEAT] Jetson ONLINE\r\n";
+        bsp_uart_send(jetson_alive_msg, sizeof(jetson_alive_msg) - 1, 100);
+      }
+      else
+      {
+        const char jetson_timeout_msg[] = "[HEARTBEAT] Jetson TIMEOUT!\r\n";
+        bsp_uart_send(jetson_timeout_msg, sizeof(jetson_timeout_msg) - 1, 100);
+      }
+      jetson_prev_alive = jetson_alive;
+    }
+    if(pi_prev_alive != pi_alive)
+    {
+      if(pi_alive)
+      {
+        const char pi_alive_msg[] = "[HEARTBEAT] Raspberry Pi ONLINE\r\n";
+        bsp_uart_send(pi_alive_msg, sizeof(pi_alive_msg) - 1, 100);
+      }
+      else
+      {
+        const char pi_timeout_msg[] = "[HEARTBEAT] Raspberry Pi TIMEOUT!\r\n";
+        bsp_uart_send(pi_timeout_msg, sizeof(pi_timeout_msg) - 1, 100);
+      }
+      pi_prev_alive = pi_alive;
+    }
     const char emerg_msg[] = "[FAULT] Emergency stop detected\r\n";
     const char relayoff_msg[] = "[SAFE] Relay OFF\r\n";
 
@@ -98,35 +189,17 @@ void app_run(void)
 
     if(bsp_uart_read_byte(&data))
     {
-        if(data == 0xF1)
-        {
-            fdcan_frame_t test_frame = {
-                .id = 0x123,
-                .len = 10,
-                .data = {
-                    0xAA, 0x04, 0x10, 0x66,
-                    0x11, 0x22, 0x33, 0x44,
-                    0xE6, 0x23
-                }
-              };
-            bsp_fdcan_send(&test_frame);
-
-            return;
-          }
-
-        if(data == 0xF2)
-        {
-            packet_seq_reset(HOST_RASPBERRY_PI);
-            const char msg[] = "[SEQ] Raspberry Pi Reset";
-            bsp_uart_send(msg, sizeof(msg) - 1, 100);
-
-            return;
-        }
-
         if(packet_parser_feed(data))
         {
-            packet_get_data(&received_packet);
+          packet_get_data(&received_packet);
+          if(received_packet.cmd == HEARTBEAT_CMD)
+          {
+            heartbeat_receive(HOST_RASPBERRY_PI, HAL_GetTick());
+          }
+          else if (!heartbeat_is_alive(HOST_STM) && heartbeat_is_alive(HOST_RASPBERRY_PI) && received_packet.cmd == RELAY_CMD && received_packet.len == 1 && received_packet.payload[0] <= 1)
+          {
             arbitration_submit(HOST_RASPBERRY_PI, &received_packet);
+          }
         }
     }
 
@@ -137,7 +210,16 @@ void app_run(void)
 
         if (packet_decode_frame(rx_frame.data, rx_frame.len, &fdcan_packet))
         {
-            arbitration_submit(HOST_JETSON, &fdcan_packet);
+          if(fdcan_packet.cmd == HEARTBEAT_CMD)
+          {
+            heartbeat_receive(HOST_STM, HAL_GetTick());
+          }
+          else if (heartbeat_is_alive(HOST_STM) &&
+                   fdcan_packet.cmd == RELAY_CMD && fdcan_packet.len == 1U &&
+                   fdcan_packet.payload[0] <= 1U)
+          {
+            arbitration_submit(HOST_STM, &fdcan_packet);
+          }
         }
         else
         {
@@ -149,11 +231,38 @@ void app_run(void)
     host_id_t selected_host;
     packet_t selected_packet;
 
-    if(arbitration_select(&selected_host, &selected_packet))
+    heartbeat_update(HAL_GetTick());
+
+    jetson_alive = heartbeat_is_alive(HOST_STM);
+    pi_alive = heartbeat_is_alive(HOST_RASPBERRY_PI);
+
+    update_control_owner(jetson_alive, pi_alive);
+
+    if (arbitration_select(&selected_host, &selected_packet, jetson_alive, pi_alive))
     {
+        /* Refresh expiry before applying a command after receive processing. */
+        heartbeat_update(HAL_GetTick());
+        fsm_update(heartbeat_is_alive(HOST_STM),
+                   heartbeat_is_alive(HOST_RASPBERRY_PI), emergency_flag != 0U);
+
+        /* The EXTI callback must not run between the final check and GPIO write. */
+        uint32_t previous_primask = __get_PRIMASK();
+        __disable_irq();
+        if (fsm_get_state() == STATE_RUN && emergency_flag == 0U &&
+            !bsp_exti_is_emergency_active() && heartbeat_is_alive(selected_host))
+        {
+            bsp_relay_set(selected_packet.payload[0] == 1U);
+        }
+        __set_PRIMASK(previous_primask);
+
+        if (fsm_get_state() == STATE_SAFE || emergency_flag != 0U)
+        {
+            bsp_relay_set(false);
+            return;
+        }
       const char *host_name;
 
-      if (selected_host == HOST_JETSON)
+      if (selected_host == HOST_STM)
       {
           host_name = "Jetson";
       }

@@ -3,6 +3,8 @@
 #include <stdint.h>
 #include <stdbool.h>
 
+#define HEARTBEAT_CMD 0x01
+#define RELAY_CMD 0x10U
 #define PACKET_SOF 0xAA
 #define PACKET_MAX_PAYLOAD_SIZE 32
 
@@ -28,7 +30,7 @@ typedef struct
 
 typedef enum
 {
-    HOST_JETSON,
+    HOST_STM,
     HOST_RASPBERRY_PI,
     HOST_COUNT
 } host_id_t;

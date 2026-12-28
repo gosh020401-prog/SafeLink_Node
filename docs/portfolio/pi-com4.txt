@@ -1,0 +1,5 @@
+[HEARTBEAT] Raspberry Pi ONLINE
+[ARBITRATION] HOST=Raspberry Pi CMD=0x10 SEQ=2
+01 
+[TIMING] detect=200 ms off_after_detect=0 ms total=200 ms
+[HEARTBEAT] Raspberry Pi TIMEOUT!

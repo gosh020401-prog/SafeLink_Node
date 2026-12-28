@@ -1,0 +1,21 @@
+
+2026-12-24T15:34:08+09:00 NUCLEO-C562RE, COM4 115200 8N1
+Prior normal image: flash verified, [BOOT] Reset flags=0x0C000000 IWDG=0, [INIT] System initialized; one boot in 4 s
+One-shot probe image: Download verified successfully (SafeLink_Node.elf)
+[BOOT] Reset flags=0x04000000 IWDG=0
+[INIT] System initialized
+[PROBE] boot PA10 ODR=0 IDR=0 IWDG=0
+Host stimulus: two heartbeat frames and exactly one relay ON command; no further ON frames
+[HEARTBEAT] Raspberry Pi ONLINE
+[ARBITRATION] HOST=Raspberry Pi CMD=0x10 SEQ=2
+01
+[PROBE] stop refresh once; PA10 ODR=1 IDR=1
+[BOOT] Reset flags=0x24000000 IWDG=1
+[INIT] System initialized
+[PROBE] boot PA10 ODR=0 IDR=0 IWDG=1
+ST-LINK HOTPLUG: GPIOA_IDR=0x0000C00C GPIOA_ODR=0x00000000; PA10 IDR=0 ODR=0
+PASS: one refresh interruption, one IWDG reboot, PA10 LOW immediately after boot GPIO initialization and on independent SWD read
+Restore normal firmware: Download verified successfully (SafeLink_Node.elf)
+[BOOT] Reset flags=0x04000000 IWDG=0
+[INIT] System initialized
+PASS: normal firmware restored; one normal boot and no repeat reboot for 4 s

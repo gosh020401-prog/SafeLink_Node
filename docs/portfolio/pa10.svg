@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 286" width="920" height="286" role="img" aria-labelledby="title desc">
+  <title id="title">SafeLink_Node – PA10 relay control test</title>
+  <desc id="desc">Three SWD samples show PA10 low after reset, high in RUN and low in SAFE. The last valid heartbeat was processed at 6094 ms. The firmware wrote OFF at 6294 ms.</desc>
+  <rect width="920" height="286" rx="16" fill="#102b3d"/>
+  <g font-family="Arial, sans-serif">
+    <g fill="#9bbccf" font-weight="bold" font-size="14" letter-spacing="1.6">
+      <text x="33" y="37">RASPBERRY PI 4  /  USART1</text>
+      <text x="354" y="37">ST-LINK  /  PA10 SAMPLES</text>
+    </g>
+    <path d="M317 26V260 M353 175H882" fill="none" stroke="#375568" stroke-width="1.5"/>
+    <text x="28" y="136" font-size="91" font-weight="bold" fill="#ffffff">200</text>
+    <text x="193" y="136" font-size="40" font-weight="bold" fill="#56e1bf">ms</text>
+    <text x="33" y="174" fill="white" font-size="18">Last valid heartbeat</text>
+    <text x="33" y="199" fill="white" font-size="18">to GPIO OFF write</text>
+    <text x="33" y="255" fill="#9bbccf" font-size="15">1 ms tick   /   1 board trial</text>
+    <g text-anchor="middle" font-weight="bold">
+      <g fill="#193d52">
+        <rect x="354" y="60" width="150" height="94" rx="9"/>
+        <rect x="543" y="60" width="150" height="94" rx="9" fill="#12504e"/>
+        <rect x="732" y="60" width="150" height="94" rx="9"/>
+      </g>
+      <g fill="#bbd5e2" font-size="15" letter-spacing="2">
+        <text x="429" y="89">IDLE</text><text x="618" y="89">RUN</text><text x="807" y="89">SAFE</text>
+      </g>
+      <g fill="#ffffff" font-size="29">
+        <text x="429" y="131">LOW</text><text x="618" y="131" fill="#61efd0">HIGH</text><text x="807" y="131">LOW</text>
+      </g>
+    </g>
+    <path d="M513 108h20l-6 -6m6 6l-6 6m175 -6h20l-6 -6m6 6l-6 6" fill="none" stroke="#56e1bf" stroke-width="2"/>
+    <g fill="#bcd5e2" font-size="15">
+      <text x="354" y="207">Last heartbeat</text>
+      <text x="882" y="207" text-anchor="end">Timeout / OFF</text>
+    </g>
+    <g fill="#ffffff" font-size="23" font-weight="bold">
+      <text x="354" y="245">6,094 ms</text>
+      <text x="882" y="245" text-anchor="end">6,294 ms</text>
+    </g>
+    <path d="M475 238H760l-7 -6m7 6l-7 6" stroke="#56e1bf" stroke-width="2" fill="none"/>
+    <circle cx="475" cy="238" r="4" fill="#56e1bf"/>
+  </g>
+</svg>

@@ -2,11 +2,11 @@
 
 NUCLEO-C562RE가 CAN FD와 UART의 명령을 검증하고, 살아 있는 채널에 따라 릴레이 제어권을 전환한다. 제어권이 바뀌면 PA10을 LOW로 내리고 새 ON 명령을 기다린다. 운전 중 두 호스트가 모두 만료되거나 비상 입력이 들어오면 안전 상태인 `SAFE`를 유지한다.
 
-[지원용 포트폴리오 PDF](docs/portfolio/SafeLink_Node.pdf) · [최종 통합 로그](docs/portfolio/owner-dual-20261228-210914.txt) · [기준 커밋 1cc1cbd](https://github.com/gosh020401-prog/SafeLink_Node/commit/1cc1cbd2803121a068d7473a47684fcce042d516)
+[지원용 포트폴리오 PDF](docs/portfolio/SafeLink_Node.pdf) · [최종 통합 로그](docs/portfolio/owner-dual-20261228-210914.txt) · [실보드 검증 기준 1cc1cbd](https://github.com/gosh020401-prog/SafeLink_Node/commit/1cc1cbd2803121a068d7473a47684fcce042d516) · [공개 문서 기준 5bc86fd](https://github.com/gosh020401-prog/SafeLink_Node/commit/5bc86fd7fbe2feb4409e690bad2e8f4afb8b72b4)
 
 ## 실보드에서 발견한 중재 결함
 
-변경 전에는 한 번의 중재 호출에 두 명령이 함께 대기할 때만 CAN에 우선권이 있었다. UART와 CAN FD 수신이 다른 루프에서 끝나자 **CAN ON(순번 42) 이후 Pi OFF(순번 5)까지 선택**됐다. CAN의 유효한 하트비트(주기적 생존 신호)가 유지되는 동안 CAN만 명령을 적용할 수 있도록 수정했다. Pi 하트비트는 계속 갱신해 CAN 만료 판정 시 Pi의 생존 여부를 바로 판단한다. [변경 전 실보드 로그](docs/portfolio/dual-before-owner.txt#L35-L38)
+변경 전에는 한 번의 중재 호출에 두 명령이 함께 대기할 때만 CAN에 우선권이 있었다. UART와 CAN FD 수신이 다른 루프에서 끝나자 **CAN ON(순번 42) 이후 Pi OFF(순번 5)까지 선택**됐다. CAN의 유효한 하트비트(주기적 생존 신호)가 유지되는 동안 CAN만 명령을 적용할 수 있도록 수정했다. Pi 하트비트는 계속 갱신해 CAN 만료 판정 시 Pi의 생존 여부를 바로 판단한다. [변경 전 실보드 로그](docs/portfolio/dual-before-owner.txt#L38-L41)
 
 ### 수정 후 통합 시험 1회
 
@@ -14,16 +14,18 @@ CAN 송신용 NUCLEO-C562RE와 Raspberry Pi 4를 게이트웨이에 연결했다
 
 | 입력과 조건 | 제어권 / 상태 | PA10 IDR / ODR | 근거 |
 | --- | --- | --- | --- |
-| Pi ON 4 | Pi / RUN | 1 / 1 | [로그](docs/portfolio/owner-dual-20261228-210914.txt#L207-L208) |
-| CAN ON 42, 뒤이은 Pi OFF 41 차단 | CAN / RUN | 1 / 1 | [로그](docs/portfolio/owner-dual-20261228-210914.txt#L221-L222) |
-| CAN 만료, Pi 하트비트 유지 | Pi / RUN | 0 / 0 | [로그](docs/portfolio/owner-dual-20261228-210914.txt#L235-L236) |
-| 새 Pi ON 104 | Pi / RUN | 1 / 1 | [로그](docs/portfolio/owner-dual-20261228-210914.txt#L249-L250) |
-| CAN 하트비트만 복귀 | CAN / RUN | 0 / 0 | [로그](docs/portfolio/owner-dual-20261228-210914.txt#L263-L264) |
-| CAN OFF 122, 뒤이은 Pi ON 198 차단 | CAN / RUN | 0 / 0 | [로그](docs/portfolio/owner-dual-20261228-210914.txt#L277-L278) |
-| CAN 재만료, 폐기한 Pi ON 재실행 없음 | Pi / RUN | 0 / 0 | [로그](docs/portfolio/owner-dual-20261228-210914.txt#L291-L292) |
-| 두 채널 만료 | 없음 / SAFE | 0 / 0 | [로그](docs/portfolio/owner-dual-20261228-210914.txt#L180-L194) |
+| Pi ON 4 | Pi / RUN | 1 / 1 | [로그](docs/portfolio/owner-dual-20261228-210914.txt#L210-L211) |
+| CAN ON 42, 뒤이은 Pi OFF 41 차단 | CAN / RUN | 1 / 1 | [로그](docs/portfolio/owner-dual-20261228-210914.txt#L224-L225) |
+| CAN 만료, Pi 하트비트 유지 | Pi / RUN | 0 / 0 | [로그](docs/portfolio/owner-dual-20261228-210914.txt#L238-L239) |
+| 새 Pi ON 104 | Pi / RUN | 1 / 1 | [로그](docs/portfolio/owner-dual-20261228-210914.txt#L252-L253) |
+| CAN 하트비트만 복귀 | CAN / RUN | 0 / 0 | [로그](docs/portfolio/owner-dual-20261228-210914.txt#L266-L267) |
+| CAN OFF 122, 뒤이은 Pi ON 198 차단 | CAN / RUN | 0 / 0 | [로그](docs/portfolio/owner-dual-20261228-210914.txt#L280-L281) |
+| CAN 재만료, 폐기한 Pi ON 재실행 없음 | Pi / RUN | 0 / 0 | [로그](docs/portfolio/owner-dual-20261228-210914.txt#L294-L295) |
+| 두 채널 만료 | 없음 / SAFE | 0 / 0 | [로그](docs/portfolio/owner-dual-20261228-210914.txt#L183-L197) |
 
-Pi 송신 244프레임 중 제어 명령은 4개였다. 선택 로그에는 Pi 4·104와 CAN 42·122만 남았다. 시험 종료 시 CRC 오류, 순번 오류, UART 링버퍼 오버플로 카운터는 각각 0이었다. 원본 로그의 `Jetson`은 코드의 `HOST_STM`이다. 기획서의 Jetson 역할은 두 번째 NUCLEO가 수행했다. 실보드 시험 후 해당 식별자를 바꿨으며 플래시 이미지가 동일함을 확인했다. [Pi 송신 기록](docs/portfolio/owner-dual-20261228-210914.pi.txt) · [선택 요약](docs/portfolio/owner-dual-20261228-210914.txt#L294-L317)
+Pi 송신 244프레임 중 제어 명령은 4개였다. 선택 로그에는 Pi 4·104와 CAN 42·122만 남았다. 시험 종료 시 CRC 오류, 순번 오류, UART 링버퍼 오버플로 카운터는 각각 0이었다. 원본 로그의 `Jetson`은 코드의 `HOST_STM`이다. 기획서의 Jetson 역할은 두 번째 NUCLEO가 수행했다. [Pi 송신 기록](docs/portfolio/owner-dual-20261228-210914.pi.txt) · [선택 요약](docs/portfolio/owner-dual-20261228-210914.txt#L297-L320)
+
+실보드 시험 후 `1cc1cbd`에 포함된 내부 호스트 식별자 변경까지는 플래시 이미지가 동일함을 확인했다. 후속 커밋은 시리얼 메시지의 `Jetson`을 `STM`으로 바꿨다. 이 후속 커밋으로 실보드 시험을 다시 수행한 기록은 없다. [표기 변경 커밋 d92a7b7](https://github.com/gosh020401-prog/SafeLink_Node/commit/d92a7b7)
 
 ## 시스템 아키텍처
 
@@ -144,6 +146,6 @@ Pi 단독에서 `off_after_detect=0 ms`는 판정과 GPIO OFF 쓰기가 같은 1
 
 | 관측 | 원인 분리와 조치 | 재검증 |
 | --- | --- | --- |
-| CAN ON 직후 Pi OFF도 선택됨 | 같은 루프의 대기 슬롯으로 우선순위를 결정하던 로직을 하트비트 기반 제어권으로 변경 | 통합 시험에서 Pi 41·198 차단. CAN 재만료 뒤 폐기한 Pi ON 재실행 없음. [변경 전](docs/portfolio/dual-before-owner.txt#L35-L38) · [변경 후](docs/portfolio/owner-dual-20261228-210914.txt#L294-L317) |
+| CAN ON 직후 Pi OFF도 선택됨 | 같은 루프의 대기 슬롯으로 우선순위를 결정하던 로직을 하트비트 기반 제어권으로 변경 | 통합 시험에서 Pi 41·198 차단. CAN 재만료 뒤 폐기한 Pi ON 재실행 없음. [변경 전](docs/portfolio/dual-before-owner.txt#L38-L41) · [변경 후](docs/portfolio/owner-dual-20261228-210914.txt#L297-L320) |
 | PC는 ONLINE, Pi는 FAIL | Pi 포트를 점유한 로그인 서비스를 해제하고 제어용 USART1과 로그용 USART2를 분리. 양방향 오류가 이어져 바이트 덤프를 비교하고 점퍼선을 재연결 | 하트비트 일치 8/40 → 40/40, CRC 오류 3 → 0, 순번 오류 2 → 0. 개별 접점과 SB12 영향은 분리 미검증. [재연결 전](docs/portfolio/uart-before.txt) · [재연결 후](docs/portfolio/uart-after.txt) |
 | CAN 데이터는 맞지만 ID가 `0x000` | STM32 HAL이 메시지 RAM용으로 표준 ID를 시프트하는데 호출부에서도 시프트했음. 11비트 ID를 그대로 전달하고 UART 입력에 묶여 있던 CAN 처리를 분리 | UART 입력 없이 송수신 ID `0x123` 일치. [루프백 기록](docs/portfolio/can-fd.md) |

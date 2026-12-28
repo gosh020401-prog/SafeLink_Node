@@ -12,7 +12,7 @@ typedef struct
     bool alive;
 } heartbeat_state_t;
 
-static heartbeat_state_t jetson_state;
+static heartbeat_state_t stm_state;
 static heartbeat_state_t raspberry_pi_state;
 static bool pi_timeout_pending;
 static uint32_t pi_timeout_last_rx_tick;
@@ -20,8 +20,8 @@ static uint32_t pi_timeout_tick;
 
 void heartbeat_init(void)
 {
-    jetson_state.alive = false;
-    jetson_state.last_rx_tick = 0;
+    stm_state.alive = false;
+    stm_state.last_rx_tick = 0;
 
     raspberry_pi_state.alive = false;
     raspberry_pi_state.last_rx_tick = 0;
@@ -33,8 +33,8 @@ void heartbeat_receive(host_id_t host, uint32_t now)
 {
     if(host == HOST_STM)
     {
-        jetson_state.alive = true;
-        jetson_state.last_rx_tick = now;
+        stm_state.alive = true;
+        stm_state.last_rx_tick = now;
     }
     else if(host == HOST_RASPBERRY_PI)
     {
@@ -48,7 +48,7 @@ bool heartbeat_is_alive(host_id_t host)
 {
     if(host == HOST_STM)
     {
-        return jetson_state.alive;
+        return stm_state.alive;
     }
     else if(host == HOST_RASPBERRY_PI)
     {
@@ -59,12 +59,12 @@ bool heartbeat_is_alive(host_id_t host)
 
 void heartbeat_update(uint32_t now)
 {
-    if(jetson_state.alive)
+    if(stm_state.alive)
     {
-        uint32_t elapsed = now - jetson_state.last_rx_tick;
+        uint32_t elapsed = now - stm_state.last_rx_tick;
         if(elapsed >= HEARTBEAT_TIMEOUT_MS)
         {
-            jetson_state.alive = false;
+            stm_state.alive = false;
             packet_seq_reset(HOST_STM);
         }
     }

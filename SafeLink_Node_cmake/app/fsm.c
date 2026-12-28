@@ -7,7 +7,7 @@ void fsm_init(void)
     current_state = STATE_IDLE;
 }
 
-void fsm_update(bool jetson_alive, bool pi_alive, bool emergency)
+void fsm_update(bool stm_alive, bool pi_alive, bool emergency)
 {
     switch (current_state)
     {
@@ -16,14 +16,14 @@ void fsm_update(bool jetson_alive, bool pi_alive, bool emergency)
             {
                 current_state = STATE_SAFE;
             }
-            else if (jetson_alive || pi_alive)
+            else if (stm_alive || pi_alive)
             {
                 current_state = STATE_RUN;
             }
             break;
 
         case STATE_RUN:
-            if (emergency || (!jetson_alive && !pi_alive))
+            if (emergency || (!stm_alive && !pi_alive))
             {
                 current_state = STATE_SAFE;
             }

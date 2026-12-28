@@ -30,7 +30,7 @@ bool arbitration_submit(host_id_t host, const packet_t *packet)
     return true;
 }
 
-bool arbitration_select(host_id_t *source, packet_t *out, bool jetson_alive, bool pi_alive)
+bool arbitration_select(host_id_t *source, packet_t *out, bool stm_alive, bool pi_alive)
 {
     if(source == NULL || out == NULL)
     {
@@ -39,7 +39,7 @@ bool arbitration_select(host_id_t *source, packet_t *out, bool jetson_alive, boo
 
     bool selected = false;
 
-    if(jetson_alive)
+    if(stm_alive)
     {
         if(pending_commands[HOST_STM].valid)
         {

@@ -68,14 +68,14 @@ bool app_init(uint32_t reset_flags)
     return true;
 }
   
-static void update_control_owner(bool jetson_alive,
+static void update_control_owner(bool stm_alive,
                                  bool pi_alive)
 {
     static host_id_t previous_owner = HOST_COUNT;
 
     host_id_t current_owner = HOST_COUNT;
 
-    if(jetson_alive)
+    if(stm_alive)
     {
         current_owner = HOST_STM;
     }
@@ -96,16 +96,16 @@ void app_run(void)
     uint8_t data;
     packet_t received_packet;
     fsm_state_t state;
-    static bool jetson_prev_alive = false;
+    static bool stm_prev_alive = false;
     static bool pi_prev_alive = false;
     heartbeat_update(HAL_GetTick());
-    bool jetson_alive = heartbeat_is_alive(HOST_STM);
+    bool stm_alive = heartbeat_is_alive(HOST_STM);
     bool pi_alive = heartbeat_is_alive(HOST_RASPBERRY_PI);
-    update_control_owner(jetson_alive, pi_alive);
+    update_control_owner(stm_alive, pi_alive);
 
     char log[64];
 
-    fsm_update(jetson_alive, pi_alive, emergency_flag);
+    fsm_update(stm_alive, pi_alive, emergency_flag);
     state = fsm_get_state();
     if(state == STATE_SAFE)
     {
@@ -115,7 +115,7 @@ void app_run(void)
       uint32_t t_timeout;
 
       if (emergency_flag == 0U &&
-          !jetson_alive &&
+          !stm_alive &&
           !pi_alive &&
           heartbeat_take_pi_timeout(&t_rx, &t_timeout))
       {
@@ -149,19 +149,19 @@ void app_run(void)
       bsp_buzzer_set(false);
     }
 
-    if(jetson_prev_alive != jetson_alive)
+    if(stm_prev_alive != stm_alive)
     {
-      if(jetson_alive)
+      if(stm_alive)
       {
-        const char jetson_alive_msg[] = "[HEARTBEAT] Jetson ONLINE\r\n";
-        bsp_uart_send(jetson_alive_msg, sizeof(jetson_alive_msg) - 1, 100);
+        const char stm_alive_msg[] = "[HEARTBEAT] STM ONLINE\r\n";
+        bsp_uart_send(stm_alive_msg, sizeof(stm_alive_msg) - 1, 100);
       }
       else
       {
-        const char jetson_timeout_msg[] = "[HEARTBEAT] Jetson TIMEOUT!\r\n";
-        bsp_uart_send(jetson_timeout_msg, sizeof(jetson_timeout_msg) - 1, 100);
+        const char stm_timeout_msg[] = "[HEARTBEAT] STM TIMEOUT!\r\n";
+        bsp_uart_send(stm_timeout_msg, sizeof(stm_timeout_msg) - 1, 100);
       }
-      jetson_prev_alive = jetson_alive;
+      stm_prev_alive = stm_alive;
     }
     if(pi_prev_alive != pi_alive)
     {
@@ -233,12 +233,12 @@ void app_run(void)
 
     heartbeat_update(HAL_GetTick());
 
-    jetson_alive = heartbeat_is_alive(HOST_STM);
+    stm_alive = heartbeat_is_alive(HOST_STM);
     pi_alive = heartbeat_is_alive(HOST_RASPBERRY_PI);
 
-    update_control_owner(jetson_alive, pi_alive);
+    update_control_owner(stm_alive, pi_alive);
 
-    if (arbitration_select(&selected_host, &selected_packet, jetson_alive, pi_alive))
+    if (arbitration_select(&selected_host, &selected_packet, stm_alive, pi_alive))
     {
         /* Refresh expiry before applying a command after receive processing. */
         heartbeat_update(HAL_GetTick());
@@ -264,7 +264,7 @@ void app_run(void)
 
       if (selected_host == HOST_STM)
       {
-          host_name = "Jetson";
+          host_name = "STM";
       }
       else
       {

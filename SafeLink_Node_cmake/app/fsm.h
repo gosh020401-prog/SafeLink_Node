@@ -10,5 +10,5 @@ typedef enum
 } fsm_state_t;
 
 void fsm_init(void);
-void fsm_update(bool jetson_alive, bool pi_alive, bool emergency);
+void fsm_update(bool stm_alive, bool pi_alive, bool emergency);
 fsm_state_t fsm_get_state(void);

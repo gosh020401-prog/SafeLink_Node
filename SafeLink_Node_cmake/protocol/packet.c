@@ -1,5 +1,6 @@
 #include "packet.h"
 #include "crc16.h"
+#include "heartbeat.h"
 #include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
@@ -79,7 +80,7 @@ static bool packet_crc_validate(const packet_t *pkt)
 
 bool packet_parser_feed(uint8_t data)
 {
-    switch (state)
+    switch(state)
     {
         case WAIT_SOF:
             if(data == PACKET_SOF)
@@ -197,7 +198,7 @@ bool packet_decode_frame(const uint8_t *data, uint8_t data_len, packet_t *out)
         return false;
     }
 
-    if(!packet_seq_validate(HOST_JETSON, packet.seq))
+    if(!packet_seq_validate(HOST_STM, packet.seq))
     {
         return false;
     }

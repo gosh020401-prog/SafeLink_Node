@@ -30,32 +30,36 @@ bool arbitration_submit(host_id_t host, const packet_t *packet)
     return true;
 }
 
-bool arbitration_select(host_id_t *source, packet_t *out)
+bool arbitration_select(host_id_t *source, packet_t *out, bool jetson_alive, bool pi_alive)
 {
     if(source == NULL || out == NULL)
     {
         return false;
     }
 
-    host_id_t selected_host;
+    bool selected = false;
 
-    if(pending_commands[HOST_JETSON].valid)
+    if(jetson_alive)
     {
-        selected_host = HOST_JETSON;
+        if(pending_commands[HOST_STM].valid)
+        {
+            *source = HOST_STM;
+            *out = pending_commands[HOST_STM].packet;
+            selected  = true;
+        }
     }
-    else if(pending_commands[HOST_RASPBERRY_PI].valid)
+    else if(pi_alive)
     {
-        selected_host = HOST_RASPBERRY_PI;
-    }
-    else
-    {
-        return false;
+        if(pending_commands[HOST_RASPBERRY_PI].valid)
+        {
+           *source = HOST_RASPBERRY_PI;
+            *out = pending_commands[HOST_RASPBERRY_PI].packet;
+            selected  = true; 
+        }
     }
 
-    *source = selected_host;
-    *out = pending_commands[selected_host].packet;
-    pending_commands[HOST_JETSON].valid = false;
+    pending_commands[HOST_STM].valid = false;
     pending_commands[HOST_RASPBERRY_PI].valid = false;
 
-    return true;
+    return selected;
 }

@@ -1,6 +1,8 @@
 #include "bsp_fdcan.h"
 #include "mx_fdcan1.h"
 #include "stm32c5xx_hal_fdcan.h"
+#include "stm32c5xx_hal_gpio.h"
+#include "stm32c5xx_hal_rcc.h"
 
 #include <stddef.h>
 #include <stdint.h>
@@ -35,16 +37,29 @@ static uint8_t fdcan_length_to_dlc(uint8_t len)
 
 bool bsp_fdcan_init(void)
 {
-    if (HAL_FDCAN_SetFrameFormat(
-            mx_fdcan1_gethandle(),
-            HAL_FDCAN_FRAME_FORMAT_FD_NO_BRS) != HAL_OK)
+    hal_fdcan_handle_t *fdcan = mx_fdcan1_gethandle();
+
+    if (HAL_FDCAN_SetMode(fdcan, HAL_FDCAN_MODE_NORMAL) != HAL_OK ||
+        HAL_FDCAN_SetFrameFormat(fdcan, HAL_FDCAN_FRAME_FORMAT_FD_NO_BRS) != HAL_OK)
     {
         return false;
     }
 
-    return HAL_FDCAN_Start(
-        mx_fdcan1_gethandle()
-    ) == HAL_OK;
+    /* NUCLEO-C562RE uses PE2 as the active-high CAN transceiver standby pin. */
+    HAL_RCC_GPIOE_EnableClock();
+    const hal_gpio_config_t transceiver_config = {
+        .mode = HAL_GPIO_MODE_OUTPUT,
+        .speed = HAL_GPIO_SPEED_FREQ_LOW,
+        .pull = HAL_GPIO_PULL_NO,
+        .output_type = HAL_GPIO_OUTPUT_PUSHPULL,
+        .init_state = HAL_GPIO_PIN_RESET,
+    };
+    if (HAL_GPIO_Init(HAL_GPIOE, HAL_GPIO_PIN_2, &transceiver_config) != HAL_OK)
+    {
+        return false;
+    }
+
+    return HAL_FDCAN_Start(fdcan) == HAL_OK;
 }
 
 

@@ -1,0 +1,7 @@
+PASS first=Pi CAN=0 Pi=1 selected=CAN pending=empty
+PASS first=CAN CAN=0 Pi=1 selected=CAN pending=empty
+PASS first=Pi CAN=1 Pi=0 selected=CAN pending=empty
+PASS first=CAN CAN=1 Pi=0 selected=CAN pending=empty
+PASS blocked Pi discarded at takeover
+PASS fresh Pi command
+PASS offline and no stale command

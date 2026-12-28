@@ -17,6 +17,9 @@
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
 #include "app.h"
+#include "bsp_iwdg.h"
+#include <stdint.h>
+#include "stm32c5xx_hal_rcc.h"
 /* Private typedef -----------------------------------------------------------*/
 /* Private define ------------------------------------------------------------*/
 /* Private macro -------------------------------------------------------------*/
@@ -35,24 +38,27 @@ int main(void)
     * You can use STM32CubeMX to generate and call this code or not in this project.
     * It also contains the HAL initialization and the initial clock configuration.
     */
+  const uint32_t reset_flags = HAL_RCC_GetResetSource();
+  HAL_RCC_ClearResetFlags();
   if (mx_system_init() != SYSTEM_OK)
   {
     return (-1);
   }
 
-  if (!app_init())
+  if (!app_init(reset_flags))
   {
     return -1;
   }
-  else
-  {
-    /*
-      * You can start your application code here
-      */
 
-    while (1) {
-      app_run();
-    }
+  if (!bsp_iwdg_start())
+  {
+    return -1;
+  }
+
+  while (1)
+  {
+    app_run();
+    bsp_iwdg_refresh();
   }
 } /* end main */
 
